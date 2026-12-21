@@ -268,6 +268,12 @@ mod tests {
     fn the_quick_window_is_declared_hidden_local_and_undecorated() {
         let conf = json(include_str!("../tauri.conf.json"));
         let windows = conf["app"]["windows"].as_array().unwrap();
+        // No window is opened by Tauri itself: lib.rs creates them once the
+        // state is managed, so no page can call a command before that.
+        assert_eq!(windows.len(), 2);
+        for w in windows {
+            assert_eq!(w["create"], false, "{}", w["label"]);
+        }
         let quick = windows.iter().find(|w| w["label"] == "quick").unwrap();
         assert_eq!(quick["url"], "quick.html");
         assert_eq!(quick["visible"], false);

@@ -15,9 +15,16 @@ pub(crate) async fn off_main_thread<T: Send + 'static>(
     app: AppHandle,
     f: impl FnOnce(&AppState) -> CmdResult<T> + Send + 'static,
 ) -> CmdResult<T> {
-    tauri::async_runtime::spawn_blocking(move || f(&app.state::<AppState>()))
-        .await
-        .map_err(|_| CmdError::internal())?
+    // `try_state`, not `state`: a missing state must be an error the window
+    // can show, never a panic (release builds abort on one).
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app
+            .try_state::<AppState>()
+            .ok_or_else(CmdError::internal)?;
+        f(&state)
+    })
+    .await
+    .map_err(|_| CmdError::internal())?
 }
 
 /// Safe to call while locked: reveals no secrets.

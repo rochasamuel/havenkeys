@@ -206,6 +206,18 @@ fn start_auto_lock(handle: AppHandle) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Create the windows declared in tauri.conf.json. They carry
+/// `"create": false` there, so Tauri does not open them before the setup
+/// hook runs: a page that loads while the state is not yet managed can call
+/// a command that reads it, and in a release build that panic ends the app.
+/// Call this only after every `manage`.
+fn create_windows(app: &AppHandle) -> tauri::Result<()> {
+    for config in &app.config().app.windows {
+        tauri::WebviewWindowBuilder::from_config(app, config)?.build()?;
+    }
+    Ok(())
+}
+
 pub fn run() {
     let builder = tauri::Builder::default()
         // First, so a second launch (the app icon while the login launch
@@ -271,6 +283,7 @@ pub fn run() {
             app.manage(updater::Updates::new(dir.clone()));
             // Quick Access: this computer's shortcut setting (quick-access.json).
             app.manage(quick_access::QuickAccess::new(dir.clone()));
+            create_windows(app.handle())?;
             quick_shortcut::register_in_background(app.handle().clone());
             #[cfg(target_os = "macos")]
             quick_window::use_system_corners(app.handle());
